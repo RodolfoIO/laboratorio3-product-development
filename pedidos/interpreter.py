@@ -7,7 +7,7 @@ import re
 import time
 from typing import Any
 
-from pydantic import BaseModel, Field, ValidationError
+from pydantic import BaseModel, Field
 
 from .catalog import Catalog, normalizar
 
