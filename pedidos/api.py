@@ -41,14 +41,16 @@ async def health():
     catalog = getattr(app.state, "catalog", None)
     interpreter = getattr(app.state, "interpreter", None)
     mlflow_status = "desconocido"
-    try:
-        import mlflow
-        uri = os.getenv("MLFLOW_TRACKING_URI", "http://localhost:5000")
-        mlflow.set_tracking_uri(uri)
-        mlflow.search_experiments(max_results=1)
-        mlflow_status = "disponible"
-    except Exception:
-        mlflow_status = "degradado"
+    if not os.getenv("MLFLOW_TRACKING_URI"):
+        mlflow_status = "no_configurado"
+    else:
+        try:
+            import mlflow
+            mlflow.set_tracking_uri(os.getenv("MLFLOW_TRACKING_URI"))
+            mlflow.search_experiments(max_results=1)
+            mlflow_status = "disponible"
+        except Exception:
+            mlflow_status = "degradado"
     model_configured = bool(os.getenv("OPENROUTER_API_KEY"))
     fallback_enabled = os.getenv("ALLOW_HEURISTIC_FALLBACK", "false").lower() == "true"
     interpretation_status = "disponible" if model_configured else ("heuristica" if fallback_enabled else "respaldo_seguro")
@@ -75,14 +77,15 @@ async def interpretar(request: PedidoRequest):
         raise HTTPException(status_code=503, detail="Servicio de interpretación no disponible") from exc
     result = build_order(intent, request.cliente_id, received, catalog)
     result["latencia_ms"] = round((time.perf_counter() - started) * 1000, 2)
-    try:
-        import mlflow
-        mlflow.set_tracking_uri(os.getenv("MLFLOW_TRACKING_URI", "http://localhost:5000"))
-        mlflow.set_experiment(os.getenv("MLFLOW_EXPERIMENT_NAME", "lab3-pedidos"))
-        with mlflow.start_run():
-            mlflow.log_params({"model": metadata["model"], "source": metadata["source"]})
-            mlflow.log_metrics({"latency_ms": result["latencia_ms"], "order_total": result["total"], "pending_count": len(result["pendientes"])})
-            mlflow.set_tag("order_state", result["estado"])
-    except Exception as exc:
-        logger.info("Trazabilidad MLflow degradada: %s", type(exc).__name__)
+    if os.getenv("MLFLOW_TRACKING_URI"):
+        try:
+            import mlflow
+            mlflow.set_tracking_uri(os.getenv("MLFLOW_TRACKING_URI"))
+            mlflow.set_experiment(os.getenv("MLFLOW_EXPERIMENT_NAME", "lab3-pedidos"))
+            with mlflow.start_run():
+                mlflow.log_params({"model": metadata["model"], "source": metadata["source"]})
+                mlflow.log_metrics({"latency_ms": result["latencia_ms"], "order_total": result["total"], "pending_count": len(result["pendientes"])})
+                mlflow.set_tag("order_state", result["estado"])
+        except Exception as exc:
+            logger.info("Trazabilidad MLflow degradada: %s", type(exc).__name__)
     return result

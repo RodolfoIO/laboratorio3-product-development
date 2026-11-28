@@ -57,13 +57,14 @@ def _excluded(item: Any, terms: list[str], catalog: Catalog) -> bool:
         normalized = normalizar(term)
         if not normalized:
             continue
-        # Exclusion syntax sometimes leaves the full remainder (including a
-        # following item) in the term. Match against known catalog aliases.
-        if normalized == text or normalized in text:
+        if normalized == text:
             return True
-        for alias, skus in catalog.sinonimos.items():
-            if alias and len(alias) >= 4 and alias in normalized and alias in text:
+        excluded_skus = set(catalog.find_matches(term))
+        item_skus = set(catalog.find_matches(item.texto))
+        if excluded_skus and item_skus:
+            if excluded_skus.intersection(item_skus):
                 return True
+            continue
     return False
 
 

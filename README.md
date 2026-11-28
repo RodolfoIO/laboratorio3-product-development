@@ -1,6 +1,6 @@
 # Laboratorio 3: API de toma de pedidos
 
-API FastAPI para interpretar mensajes de tenderos. La extracción estructurada usa LangChain y OpenRouter cuando hay credenciales; un parser heurístico local permite operar y evaluar sin llamadas al modelo. Las decisiones comerciales siempre se calculan con código determinista.
+API FastAPI para interpretar mensajes de tenderos. La extracción estructurada usa LangChain y OpenRouter cuando hay credenciales; sin modelo disponible, los pedidos inciertos pasan a revisión segura. El parser heurístico local se puede habilitar explícitamente. Las decisiones comerciales siempre se calculan con código determinista.
 
 ## Requisitos
 
