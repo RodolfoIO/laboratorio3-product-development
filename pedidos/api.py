@@ -50,7 +50,8 @@ async def health():
     except Exception:
         mlflow_status = "degradado"
     model_configured = bool(os.getenv("OPENROUTER_API_KEY"))
-    interpretation_status = "disponible" if model_configured else "respaldo_seguro"
+    fallback_enabled = os.getenv("ALLOW_HEURISTIC_FALLBACK", "false").lower() == "true"
+    interpretation_status = "disponible" if model_configured else ("heuristica" if fallback_enabled else "respaldo_seguro")
     degraded = catalog is None or mlflow_status == "degradado" or not model_configured or (interpreter is not None and interpreter.degraded)
     return {"status": "degradado" if degraded else "ok", "catalogo": "disponible" if catalog else "degradado", "mlflow": mlflow_status, "interpretacion": interpretation_status, "detalle": getattr(app.state, "catalog_error", None)}
 
