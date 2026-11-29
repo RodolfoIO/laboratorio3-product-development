@@ -1,6 +1,6 @@
 # Datos requeridos para ejecutar la aplicación
 
-Coloca aquí los cinco archivos Parquet públicos entregados para el laboratorio:
+Esta carpeta ya contiene los cinco archivos Parquet públicos entregados para el laboratorio:
 
 - `productos.parquet`
 - `sinonimos.parquet`
@@ -8,8 +8,9 @@ Coloca aquí los cinco archivos Parquet públicos entregados para el laboratorio
 - `clientes.parquet`
 - `historial_pedidos.parquet`
 
-Esta carpeta se sigue en Git para que el clon del tag tenga una ubicación estable.
-Los Parquet se suministran por separado por el curso y no se incluyen en el
-repositorio; en particular, no subas datos personales, credenciales ni archivos
-distintos a los publicados. Docker monta esta carpeta como solo lectura. Si el
-curso proporciona otra ruta, configura `DATA_DIR` en `.env`.
+La carpeta y estos cinco archivos se siguen en Git para que clonar el tag sea
+suficiente para cargar el catálogo y ejecutar la aplicación. Se versionan solo
+los datos publicados oficialmente para este laboratorio. No agregues `.env`,
+claves ni otros datos de clientes. Docker monta esta carpeta como solo lectura.
+Si el curso actualiza los Parquet o proporciona otra ruta, configura `DATA_DIR`
+en `.env`.

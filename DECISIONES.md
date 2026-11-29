@@ -28,6 +28,7 @@ La captura real de la lista de trazas está versionada en `evidencia/trazas_mlfl
 
 ## Decisiones de operación
 
+- Los cinco Parquet publicados por el curso se versionan en `datos/` para que el tag se pueda clonar y arrancar sin preparar una carpeta hermana. No se incluyen credenciales ni datos locales ajenos al paquete publicado.
 - El catálogo se carga desde `DATA_DIR`; el volumen Compose se monta como solo lectura.
 - La API y el evaluador cargan `.env` automáticamente cuando se ejecutan localmente.
 - Compose configura MLflow para aceptar los hosts internos/locales necesarios y servir artefactos a clientes remotos desde el volumen persistente.

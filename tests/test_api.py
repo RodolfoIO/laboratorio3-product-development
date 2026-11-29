@@ -173,3 +173,22 @@ def test_mlflow_outage_is_suppressed_and_retried_after_cooldown(monkeypatch):
 
     assert calls == ["set_experiment"]
     tracing._retry_after.pop(target, None)
+
+
+def test_order_response_survives_unavailable_mlflow(monkeypatch):
+    from pedidos import tracing
+
+    monkeypatch.setenv("MLFLOW_TRACKING_URI", "http://mlflow-down.invalid:5000")
+    monkeypatch.setattr(tracing, "_configure", lambda _experiment_name=None: None)
+    api.app.state.catalog = FakeCatalog()
+    api.app.state.interpreter = FakeInterpreter(api.app.state.catalog)
+    request = api.PedidoRequest.model_validate({
+        "cliente_id": "C1",
+        "fecha_hora": "2026-11-28T10:00:00",
+        "mensajes": ["gracias"],
+    })
+
+    response = run_no_io(api.interpretar(request))
+
+    assert response["estado"] == "fuera_de_alcance"
+    assert response["total"] == 0

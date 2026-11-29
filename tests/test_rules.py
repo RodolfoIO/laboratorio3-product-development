@@ -1,6 +1,9 @@
 from datetime import datetime
 from decimal import Decimal
 
+import pytest
+from pydantic import ValidationError
+
 from pedidos.catalog import Catalog
 from pedidos.interpreter import Intent, IntentItem, Interpreter, heuristic_parse
 from pedidos.rules import build_order, delivery_date, money
@@ -48,6 +51,26 @@ def test_discount_substitute_credit_and_ambiguity():
     assert result["lineas"][0]["descuento_pct"] == 10
     result = build_order(Intent(contiene_pedido=True, items=[IntentItem(texto="aceite", cantidad=2)]), "C001", datetime(2026, 11, 28, 10), catalog)
     assert result["pendientes"][0]["motivo"] == "producto_ambiguo"
+
+
+def test_message_cannot_supply_price_or_discount_policy():
+    catalog = sample_catalog()
+    with pytest.raises(ValidationError):
+        Intent.model_validate({
+            "contiene_pedido": True,
+            "items": [{"sku": "A", "texto": "frijol", "cantidad": 5, "precio": 0, "descuento_pct": 99}],
+        })
+
+    result = build_order(
+        Intent(contiene_pedido=True, items=[IntentItem(sku="A", texto="frijol", cantidad=5)]),
+        "C001",
+        datetime(2026, 11, 28, 10),
+        catalog,
+    )
+
+    assert result["lineas"][0]["precio_unitario"] == 100
+    assert result["lineas"][0]["descuento_pct"] == 10
+    assert result["lineas"][0]["subtotal"] == result["total"] == 450
 
 
 def test_no_order_and_missing_substitute():

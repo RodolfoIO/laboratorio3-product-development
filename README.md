@@ -18,7 +18,7 @@ Copy-Item .env.example .env
 docker compose up --build
 ```
 
-Antes de iniciar, copia los cinco Parquet publicados por el curso a `datos/` según [datos/README.md](datos/README.md). La ruta predeterminada monta `./datos` en `/data` como solo lectura. Para otra ubicación, configura `DATA_DIR` en `.env`; esa ruta debe existir en el host. La API escucha en `http://localhost:8000`, MLflow en `http://localhost:5000`. MLflow persiste en un volumen Docker. Si MLflow se cae, los pedidos siguen procesándose, el tracking se omite temporalmente tras un intento acotado a 2 s y `/health` informa `degradado`.
+Los cinco Parquet publicados por el curso ya están en `datos/`; no se requiere copiarlos para un clon del repositorio. Consulta [datos/README.md](datos/README.md). La ruta predeterminada monta `./datos` en `/data` como solo lectura. Para otra ubicación, configura `DATA_DIR` en `.env`; esa ruta debe existir en el host. La API escucha en `http://localhost:8000`, MLflow en `http://localhost:5000`. MLflow persiste en un volumen Docker. Si MLflow se cae, los pedidos siguen procesándose, el tracking se omite temporalmente tras un intento acotado a 2 s y `/health` informa `degradado`.
 
 Sin Docker (Python 3.11–3.14):
 
@@ -65,7 +65,7 @@ La suite determinista no necesita internet ni credenciales. La evaluación local
 python -m evaluacion.run evaluacion/mensajes_dev.jsonl --compare --output evidencia/comparacion.json
 ```
 
-`evaluacion/casos_propios.jsonl` contiene los casos propios en el mismo esquema que `mensajes_dev.jsonl`. Los resultados JSON y las capturas PNG/JPG de MLflow en `evidencia/` sí se incluyen en Git; datos y credenciales no.
+`evaluacion/casos_propios.jsonl` contiene los casos propios en el mismo esquema que `mensajes_dev.jsonl`. Los resultados JSON y las capturas PNG/JPG de MLflow en `evidencia/` sí se incluyen en Git. También se versionan únicamente los Parquet públicos publicados por el curso; no agregues `.env`, claves ni otros datos de clientes.
 
 La evaluación registra un run en el experimento `lab3-pedidos-evaluacion` y una traza por caso. Las trazas guardan ID del caso, número y longitud de mensajes, modelo, SKU/cantidad y resultado de reglas; omiten identificador de cliente y texto libre. La API registra spans anidados de extracción y aplicación de políticas en `MLFLOW_EXPERIMENT_NAME`. `MLFLOW_HTTP_REQUEST_TIMEOUT` limita llamadas al tracking (2 s en Compose); después de un fallo se omiten nuevos intentos durante cinco segundos. Si MLflow no está configurado o falla, la API sigue operativa.
 
