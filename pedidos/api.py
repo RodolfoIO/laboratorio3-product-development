@@ -14,6 +14,7 @@ from .catalog import Catalog
 from .interpreter import Interpreter
 from .rules import build_order
 from .schemas import PedidoRequest, PedidoResponse
+from .tracing import safe_span, safe_trace_id
 
 load_dotenv()
 
@@ -81,11 +82,27 @@ async def interpretar(request: PedidoRequest):
         received = received.astimezone(ZoneInfo("America/Guatemala")).replace(tzinfo=None)
     started = time.perf_counter()
     try:
-        intent, metadata = interpreter.parse(request.mensajes)
+        with safe_span("pedido.interpretar", "CHAIN") as trace:
+            if trace:
+                # Keep customer content and identifiers out of telemetry.
+                trace.set_inputs({"message_count": len(request.mensajes), "message_lengths": [len(message) for message in request.mensajes]})
+            with safe_span("pedido.extraer_intencion", "LLM") as extraction:
+                intent, metadata = interpreter.parse(request.mensajes)
+                if extraction:
+                    extraction.set_attributes({"model": metadata["model"], "source": metadata["source"]})
+                    extraction.set_outputs({"contains_order": intent.contiene_pedido, "items": [{"sku": item.sku, "quantity": item.cantidad, "action": item.accion, "correction": item.correccion} for item in intent.items]})
+            with safe_span("pedido.aplicar_politicas", "TOOL") as policy:
+                result = build_order(intent, request.cliente_id, received, catalog)
+                if policy:
+                    policy.set_outputs({"state": result["estado"], "total": result["total"], "line_items": [{"sku": item["sku"], "quantity": item["cantidad"]} for item in result["lineas"]], "pending_reasons": result["motivos_revision"]})
+            if trace:
+                trace.set_outputs({"state": result["estado"], "total": result["total"], "line_count": len(result["lineas"]), "pending_reasons": result["motivos_revision"]})
     except Exception as exc:
         logger.exception("No fue posible interpretar el pedido")
         raise HTTPException(status_code=503, detail="Servicio de interpretación no disponible") from exc
-    result = build_order(intent, request.cliente_id, received, catalog)
+    trace_id = safe_trace_id()
+    if trace_id:
+        logger.info("MLflow trace captured: %s", trace_id)
     result["latencia_ms"] = round((time.perf_counter() - started) * 1000, 2)
     if os.getenv("MLFLOW_TRACKING_URI"):
         try:

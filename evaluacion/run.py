@@ -16,6 +16,7 @@ from dotenv import load_dotenv
 from pedidos.catalog import Catalog
 from pedidos.interpreter import Interpreter, heuristic_parse
 from pedidos.rules import build_order
+from pedidos.tracing import flush_traces, safe_span, safe_trace_id
 
 load_dotenv()
 
@@ -31,26 +32,33 @@ def evaluate(source: Path, output: Path, data_dir: str, use_llm: bool = False, c
     model_name = "heuristic"
     for case in cases:
         request = case.get("entrada", case)
-        start = time.perf_counter()
-        if interpret:
-            intent, model_name, usage = interpret(request["mensajes"])
-        elif interpreter:
-            intent, metadata = interpreter.parse(request["mensajes"])
-            model_name = metadata["model"]
-            usage = getattr(interpreter, "last_usage", None)
-        else:
-            intent = heuristic_parse(request["mensajes"], catalog)
-            model_name = "heuristic"
-            usage = None
-        actual = build_order(intent, request["cliente_id"], datetime.fromisoformat(request["fecha_hora"]), catalog)
-        latencies.append((time.perf_counter() - start) * 1000)
+        with safe_span("evaluacion.interpretar_caso", "CHAIN", experiment_name="lab3-pedidos-evaluacion") as trace:
+            if trace:
+                trace.set_inputs({"case_id": case.get("id"), "message_count": len(request["mensajes"]), "message_lengths": [len(message) for message in request["mensajes"]]})
+            started = time.perf_counter()
+            if interpret:
+                intent, model_name, usage = interpret(request["mensajes"])
+            elif interpreter:
+                intent, metadata = interpreter.parse(request["mensajes"])
+                model_name = metadata["model"]
+                usage = getattr(interpreter, "last_usage", None)
+            else:
+                intent = heuristic_parse(request["mensajes"], catalog)
+                model_name = "heuristic"
+                usage = None
+            actual = build_order(intent, request["cliente_id"], datetime.fromisoformat(request["fecha_hora"]), catalog)
+            latencies.append((time.perf_counter() - started) * 1000)
+            if trace:
+                trace.set_attributes({"model": model_name})
+                trace.set_outputs({"state": actual["estado"], "total": actual["total"], "line_items": [{"sku": item["sku"], "quantity": item["cantidad"]} for item in actual["lineas"]], "pending_reasons": actual["motivos_revision"]})
         expected = case.get("esperado", {})
         keys = ("estado", "lineas", "total", "fecha_entrega", "sustituciones", "pendientes", "motivos_revision")
         match = all(_equivalent(actual.get(key), expected.get(key)) for key in keys)
         exact += int(match)
         if usage and usage.get("cost_usd") is not None:
             costs.append(float(usage["cost_usd"]))
-        rows.append({"id": case.get("id"), "exact_match": match, "expected": expected, "actual": actual})
+        trace_id = safe_trace_id()
+        rows.append({"id": case.get("id"), "exact_match": match, "trace_id": trace_id, "expected": expected, "actual": actual})
         print(f"Caso {len(rows)}/{len(cases)}: {'exacto' if match else 'diferente'}", flush=True)
     summary = {
         "source": str(source),
@@ -62,8 +70,10 @@ def evaluate(source: Path, output: Path, data_dir: str, use_llm: bool = False, c
         "model": model_name if cases else "unknown",
         "cost_usd": sum(costs) if costs and len(costs) == len(cases) else None,
         "cost_cases": len(costs),
+        "traced_cases": sum(row["trace_id"] is not None for row in rows),
         "rows": rows,
     }
+    flush_traces()
     output.parent.mkdir(parents=True, exist_ok=True)
     output.write_text(json.dumps(summary, ensure_ascii=False, indent=2), encoding="utf-8")
     try:

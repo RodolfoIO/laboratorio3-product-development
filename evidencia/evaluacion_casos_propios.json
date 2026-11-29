@@ -1,0 +1,250 @@
+{
+  "source": "evaluacion\\casos_propios.jsonl",
+  "evaluated_at": "2026-11-28T20:33:43.548399-06:00",
+  "cases": 6,
+  "exact_matches": 6,
+  "exact_accuracy": 1.0,
+  "mean_latency_ms": 7.665633333696557,
+  "model": "heuristic",
+  "cost_usd": null,
+  "cost_cases": 0,
+  "traced_cases": 6,
+  "rows": [
+    {
+      "id": "P001",
+      "exact_match": true,
+      "trace_id": "tr-d16aa2421b89ec9f11f4e0416c629c24",
+      "expected": {
+        "estado": "confirmado",
+        "lineas": [
+          {
+            "sku": "A01",
+            "cantidad": 2,
+            "precio_unitario": 125.0,
+            "descuento_pct": 0.0,
+            "subtotal": 250.0
+          }
+        ],
+        "total": 250.0,
+        "fecha_entrega": "2026-11-30",
+        "sustituciones": [],
+        "pendientes": [],
+        "motivos_revision": []
+      },
+      "actual": {
+        "estado": "confirmado",
+        "lineas": [
+          {
+            "sku": "A01",
+            "cantidad": 2,
+            "precio_unitario": 125.0,
+            "descuento_pct": 0.0,
+            "subtotal": 250.0
+          }
+        ],
+        "total": 250.0,
+        "fecha_entrega": "2026-11-30",
+        "sustituciones": [],
+        "pendientes": [],
+        "motivos_revision": [],
+        "confirmacion": "Su pedido quedó registrado. La entrega está prevista para el 30/11/2026."
+      }
+    },
+    {
+      "id": "P002",
+      "exact_match": true,
+      "trace_id": "tr-2353a05a7d8c5602a14268797909a69c",
+      "expected": {
+        "estado": "confirmado",
+        "lineas": [
+          {
+            "sku": "A06",
+            "cantidad": 1,
+            "precio_unitario": 228.0,
+            "descuento_pct": 0.0,
+            "subtotal": 228.0
+          }
+        ],
+        "total": 228.0,
+        "fecha_entrega": "2026-11-30",
+        "sustituciones": [
+          {
+            "sku_solicitado": "A07",
+            "sku_entregado": "A06",
+            "cantidad": 1
+          }
+        ],
+        "pendientes": [],
+        "motivos_revision": []
+      },
+      "actual": {
+        "estado": "confirmado",
+        "lineas": [
+          {
+            "sku": "A06",
+            "cantidad": 1,
+            "precio_unitario": 228.0,
+            "descuento_pct": 0.0,
+            "subtotal": 228.0
+          }
+        ],
+        "total": 228.0,
+        "fecha_entrega": "2026-11-30",
+        "sustituciones": [
+          {
+            "sku_solicitado": "A07",
+            "sku_entregado": "A06",
+            "cantidad": 1
+          }
+        ],
+        "pendientes": [],
+        "motivos_revision": [],
+        "confirmacion": "Su pedido quedó registrado. La entrega está prevista para el 30/11/2026."
+      }
+    },
+    {
+      "id": "P003",
+      "exact_match": true,
+      "trace_id": "tr-e570d868661855f2fdacc35d7d11eab3",
+      "expected": {
+        "estado": "confirmado",
+        "lineas": [
+          {
+            "sku": "A06",
+            "cantidad": 2,
+            "precio_unitario": 228.0,
+            "descuento_pct": 0.0,
+            "subtotal": 456.0
+          }
+        ],
+        "total": 456.0,
+        "fecha_entrega": "2026-11-30",
+        "sustituciones": [],
+        "pendientes": [],
+        "motivos_revision": []
+      },
+      "actual": {
+        "estado": "confirmado",
+        "lineas": [
+          {
+            "sku": "A06",
+            "cantidad": 2,
+            "precio_unitario": 228.0,
+            "descuento_pct": 0.0,
+            "subtotal": 456.0
+          }
+        ],
+        "total": 456.0,
+        "fecha_entrega": "2026-11-30",
+        "sustituciones": [],
+        "pendientes": [],
+        "motivos_revision": [],
+        "confirmacion": "Su pedido quedó registrado. La entrega está prevista para el 30/11/2026."
+      }
+    },
+    {
+      "id": "P004",
+      "exact_match": true,
+      "trace_id": "tr-cbd1bec76648a7a8f07ecef1c2d80305",
+      "expected": {
+        "estado": "confirmado",
+        "lineas": [
+          {
+            "sku": "A01",
+            "cantidad": 3,
+            "precio_unitario": 125.0,
+            "descuento_pct": 0.0,
+            "subtotal": 375.0
+          }
+        ],
+        "total": 375.0,
+        "fecha_entrega": "2026-11-30",
+        "sustituciones": [],
+        "pendientes": [],
+        "motivos_revision": []
+      },
+      "actual": {
+        "estado": "confirmado",
+        "lineas": [
+          {
+            "sku": "A01",
+            "cantidad": 3,
+            "precio_unitario": 125.0,
+            "descuento_pct": 0.0,
+            "subtotal": 375.0
+          }
+        ],
+        "total": 375.0,
+        "fecha_entrega": "2026-11-30",
+        "sustituciones": [],
+        "pendientes": [],
+        "motivos_revision": [],
+        "confirmacion": "Su pedido quedó registrado. La entrega está prevista para el 30/11/2026."
+      }
+    },
+    {
+      "id": "P005",
+      "exact_match": true,
+      "trace_id": "tr-a319b77f6ded51f22f5a649c44964f83",
+      "expected": {
+        "estado": "fuera_de_alcance",
+        "lineas": [],
+        "total": 0.0,
+        "fecha_entrega": null,
+        "sustituciones": [],
+        "pendientes": [],
+        "motivos_revision": []
+      },
+      "actual": {
+        "estado": "fuera_de_alcance",
+        "lineas": [],
+        "total": 0.0,
+        "fecha_entrega": null,
+        "sustituciones": [],
+        "pendientes": [],
+        "motivos_revision": [],
+        "confirmacion": "Con gusto. Si necesita hacer un pedido, envíenos los productos y cantidades."
+      }
+    },
+    {
+      "id": "P006",
+      "exact_match": true,
+      "trace_id": "tr-f333264af8a2c2e6bf75d2df4fc13970",
+      "expected": {
+        "estado": "confirmado",
+        "lineas": [
+          {
+            "sku": "A06",
+            "cantidad": 1,
+            "precio_unitario": 228.0,
+            "descuento_pct": 0.0,
+            "subtotal": 228.0
+          }
+        ],
+        "total": 228.0,
+        "fecha_entrega": "2026-11-30",
+        "sustituciones": [],
+        "pendientes": [],
+        "motivos_revision": []
+      },
+      "actual": {
+        "estado": "confirmado",
+        "lineas": [
+          {
+            "sku": "A06",
+            "cantidad": 1,
+            "precio_unitario": 228.0,
+            "descuento_pct": 0.0,
+            "subtotal": 228.0
+          }
+        ],
+        "total": 228.0,
+        "fecha_entrega": "2026-11-30",
+        "sustituciones": [],
+        "pendientes": [],
+        "motivos_revision": [],
+        "confirmacion": "Su pedido quedó registrado. La entrega está prevista para el 30/11/2026."
+      }
+    }
+  ]
+}

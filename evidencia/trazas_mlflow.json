@@ -1,0 +1,59 @@
+{
+  "captured_at": "2026-11-28T20:34:27.360020-06:00",
+  "tracking_uri": "http://localhost:5000",
+  "experiment": {
+    "name": "lab3-pedidos-evaluacion",
+    "id": "2"
+  },
+  "evaluation_run": {
+    "run_id": "f49088511af546dd9131084ce1532719",
+    "run_name": "handsome-gnu-927",
+    "status": "RUNNING",
+    "parameters": {
+      "model": "heuristic",
+      "dataset": "casos_propios.jsonl"
+    },
+    "metrics": {
+      "exact_accuracy": 1.0,
+      "mean_latency_ms": 7.665633333696557
+    }
+  },
+  "trace_count": 6,
+  "trace_ids": [
+    "tr-d16aa2421b89ec9f11f4e0416c629c24",
+    "tr-2353a05a7d8c5602a14268797909a69c",
+    "tr-e570d868661855f2fdacc35d7d11eab3",
+    "tr-cbd1bec76648a7a8f07ecef1c2d80305",
+    "tr-a319b77f6ded51f22f5a649c44964f83",
+    "tr-f333264af8a2c2e6bf75d2df4fc13970"
+  ],
+  "verified_trace": {
+    "trace_id": "tr-d16aa2421b89ec9f11f4e0416c629c24",
+    "request_time_ms": 1795919623148,
+    "location": "TraceLocation(type=<TraceLocationType.MLFLOW_EXPERIMENT: 'MLFLOW_EXPERIMENT'>, mlflow_experiment=MlflowExperimentLocation(experiment_id='2'), inference_table=None, uc_schema=None, uc_table_prefix=None)",
+    "spans": [
+      {
+        "name": "evaluacion.interpretar_caso",
+        "type": "CHAIN",
+        "inputs": {
+          "case_id": "P001",
+          "message_count": 1,
+          "message_lengths": [
+            40
+          ]
+        },
+        "outputs": {
+          "state": "confirmado",
+          "total": 250.0,
+          "line_items": [
+            {
+              "sku": "A01",
+              "quantity": 2
+            }
+          ],
+          "pending_reasons": null
+        }
+      }
+    ]
+  }
+}

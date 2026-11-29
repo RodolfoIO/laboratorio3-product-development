@@ -7,6 +7,7 @@ from pydantic import ValidationError
 from pedidos import api
 from pedidos.catalog import Catalog
 from pedidos.interpreter import Intent, Interpreter, _SYSTEM, _USER_TEMPLATE, heuristic_parse
+from pedidos.tracing import safe_span
 
 
 def run_no_io(coroutine):
@@ -137,3 +138,10 @@ def test_interpreter_keeps_exclusion_separate_from_addition():
     assert intent.contiene_pedido is True
     assert intent.excluir == ["agua"]
     assert [item.sku for item in intent.items] == ["AGUA", "JUGO"]
+
+
+def test_mlflow_spans_are_optional(monkeypatch):
+    monkeypatch.delenv("MLFLOW_TRACKING_URI", raising=False)
+
+    with safe_span("test.no_tracking") as span:
+        assert span is None

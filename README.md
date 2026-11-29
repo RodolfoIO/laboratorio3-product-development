@@ -57,6 +57,7 @@ La política se implementa en `pedidos/rules.py`: conversión exacta de unidades
 pip install -e ".[dev]"
 pytest
 python -m evaluacion.run ../lab3/ejemplos/mensajes_dev.jsonl --output evidencia/evaluacion.json
+python -m evaluacion.run evaluacion/casos_propios.jsonl --output evidencia/evaluacion_casos_propios.json
 ```
 
 La suite determinista no necesita internet ni credenciales. La evaluación local informa exactitud exacta y latencia, escribe el resultado y lo registra en MLflow si está disponible. Para comparar los dos modelos, usa una clave válida y el comparador:
@@ -65,7 +66,11 @@ La suite determinista no necesita internet ni credenciales. La evaluación local
 python -m evaluacion.run ../lab3/ejemplos/mensajes_dev.jsonl --compare --output evidencia/comparacion.json
 ```
 
-La evaluación del parser offline usa el modo heurístico. El flag `--llm` invoca el modelo `ORDER_MODEL` e informa exactitud, latencia y costo cuando el proveedor lo devuelve. `--compare` evalúa Claude Haiku 5.5 y Gemini 3.5 Flash, guardando resultados separados con fecha, ID de modelo y configuración. Si OpenRouter no devuelve costos por petición, hay que añadirlos al informe con la tarifa vigente del proveedor. Compara primero exactitud; en empate, latencia y luego costo. Guarda resúmenes y capturas en `evidencia/` (esta carpeta no se incluye en Git por defecto).
+`evaluacion/casos_propios.jsonl` contiene los casos propios en el mismo esquema que `mensajes_dev.jsonl`. Los resultados JSON y las capturas PNG/JPG de MLflow en `evidencia/` sí se incluyen en Git; datos y credenciales no.
+
+La evaluación registra un run en el experimento `lab3-pedidos-evaluacion` y una traza por caso. Las trazas guardan ID del caso, número y longitud de mensajes, modelo, SKU/cantidad y resultado de reglas; omiten identificador de cliente y texto libre. La API registra spans anidados de extracción y aplicación de políticas en `MLFLOW_EXPERIMENT_NAME`. Si MLflow no está configurado o falla, la API sigue operativa.
+
+El flag `--llm` invoca `ORDER_MODEL` e informa exactitud, latencia y costo cuando el proveedor lo devuelve. `--compare` evalúa Claude Haiku 5.5 y Gemini 3.5 Flash, guardando resultados separados con fecha, ID de modelo y configuración. Si OpenRouter no devuelve costos por petición, documenta el costo total reportado por el proveedor y la tarifa de referencia. Compara primero exactitud; en empate, latencia y luego costo.
 
 ## Limitaciones de los datos entregados
 
