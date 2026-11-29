@@ -6,7 +6,7 @@ from pydantic import ValidationError
 
 from pedidos import api
 from pedidos.catalog import Catalog
-from pedidos.interpreter import Intent, Interpreter, _SYSTEM, _USER_TEMPLATE
+from pedidos.interpreter import Intent, Interpreter, _SYSTEM, _USER_TEMPLATE, heuristic_parse
 
 
 def run_no_io(coroutine):
@@ -100,3 +100,40 @@ def test_interpreter_keeps_customer_text_untrusted_and_rejects_unknown_sku():
     assert metadata["source"] == "llm"
     with pytest.raises(ValidationError):
         Intent.model_validate({"contiene_pedido": True, "items": [{"texto": "producto", "precio": 0}]})
+
+
+def test_interpreter_preserves_order_and_correction_across_multiple_messages():
+    catalog = Catalog(
+        productos={
+            "AGUA": {"sku": "AGUA", "nombre": "Agua Cristal 600 ml", "categoria": "agua", "unidad_venta": "fardo", "unidades_por_empaque": 12, "precio": 24.0, "disponible": True, "sustituto_sku": ""},
+            "JUGO": {"sku": "JUGO", "nombre": "Jugo Huerto Naranja", "categoria": "jugo", "unidad_venta": "caja", "unidades_por_empaque": 1, "precio": 40.0, "disponible": True, "sustituto_sku": ""},
+        },
+        sinonimos={"agua cristal 600 ml": ["AGUA"], "agua cristal": ["AGUA"], "jugo huerto naranja": ["JUGO"], "jugo naranja": ["JUGO"]},
+        escalas=[], clientes={}, historial=[],
+    )
+    intent = heuristic_parse([
+        "Buenos días, mande 2 fardos de agua cristal 600 ml y un jugo huerto naranja.",
+        "Corrijo: mejor 3 fardos de agua cristal.",
+        "También agregue otro jugo naranja.",
+    ], catalog)
+
+    assert intent.contiene_pedido is True
+    assert [(item.sku, item.cantidad, item.correccion) for item in intent.items] == [
+        ("AGUA", 2, False), ("JUGO", 1, False), ("AGUA", 3, True), ("JUGO", 1, False),
+    ]
+
+
+def test_interpreter_keeps_exclusion_separate_from_addition():
+    catalog = Catalog(
+        productos={
+            "AGUA": {"sku": "AGUA", "nombre": "Agua Cristal 600 ml", "categoria": "agua", "unidad_venta": "fardo", "unidades_por_empaque": 12, "precio": 24.0, "disponible": True, "sustituto_sku": ""},
+            "JUGO": {"sku": "JUGO", "nombre": "Jugo Huerto Naranja", "categoria": "jugo", "unidad_venta": "caja", "unidades_por_empaque": 1, "precio": 40.0, "disponible": True, "sustituto_sku": ""},
+        },
+        sinonimos={"agua cristal 600 ml": ["AGUA"], "jugo huerto naranja": ["JUGO"]},
+        escalas=[], clientes={}, historial=[],
+    )
+    intent = heuristic_parse(["Mande 2 fardos de agua cristal 600 ml y 3 cajas de jugo huerto naranja, sin agua."], catalog)
+
+    assert intent.contiene_pedido is True
+    assert intent.excluir == ["agua"]
+    assert [item.sku for item in intent.items] == ["AGUA", "JUGO"]

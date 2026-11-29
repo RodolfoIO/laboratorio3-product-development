@@ -57,6 +57,14 @@ def _contains_order(text: str) -> bool:
 
 
 def _heuristic(messages: list[str], catalog: Catalog) -> Intent:
+    if len(messages) > 1:
+        parsed = [_heuristic([message], catalog) for message in messages]
+        return Intent(
+            contiene_pedido=any(intent.contiene_pedido for intent in parsed),
+            lo_de_siempre=any(intent.lo_de_siempre for intent in parsed),
+            excluir=[term for intent in parsed for term in intent.excluir],
+            items=[item for intent in parsed for item in intent.items],
+        )
     text = "\n".join(messages)
     normalized = normalizar(text)
     habitual = any(x in normalized for x in ("lo de siempre", "lo mismo de la otra vez", "lo mismo que la vez pasada", "lo mismo del ultimo pedido", "lo mismo del ultimo", "lo mismo de la ultima vez", "mi pedido de siempre", "lo de cada semana", "pedido habitual", "como siempre"))
@@ -71,15 +79,24 @@ def _heuristic(messages: list[str], catalog: Catalog) -> Intent:
     # Segment each known catalog alias within the message. Alias boundaries are
     # more reliable than splitting on every number, since sizes contain digits.
     spans = []
+    # Normalize and match aliases within each message so a later message
+    # cannot swallow an earlier product mention.
     normalized_text = normalizar(text)
-    exclusion_spans = [m.span(1) for m in re.finditer(r"(?:sin|quite|quitar|no incluya|no me mande|quiteme)\s+(?:las?|los?)?\s*([^,.;\n]+?)(?=\s+(?:y|ahora|tambien|también)\s+|[,.;\n]|$)", normalized_text, re.I)]
-    for alias in sorted(catalog.sinonimos, key=len, reverse=True):
-        if len(alias) < 3:
-            continue
-        for match in re.finditer(rf"\b{re.escape(alias)}\b", normalized_text):
-            if any(match.start() >= start and match.end() <= end for start, end in exclusion_spans):
+    message_ranges = []
+    offset = 0
+    for message in messages:
+        normalized_message = normalizar(message)
+        message_ranges.append((offset, offset + len(normalized_message), normalized_message))
+        offset += len(normalized_message) + 1
+    for message_start, _, normalized_message in message_ranges:
+        exclusion_spans = [m.span(1) for m in re.finditer(r"(?:sin|quite|quitar|no incluya|no me mande|quiteme)\s+(?:las?|los?)?\s*([^,.;\n]+?)(?=\s+(?:y|ahora|tambien|también)\s+|[,.;\n]|$)", normalized_message, re.I)]
+        for alias in sorted(catalog.sinonimos, key=len, reverse=True):
+            if len(alias) < 3:
                 continue
-            spans.append((match.start(), match.end(), alias))
+            for match in re.finditer(rf"\b{re.escape(alias)}\b", normalized_message):
+                if any(match.start() >= start and match.end() <= end for start, end in exclusion_spans):
+                    continue
+                spans.append((message_start + match.start(), message_start + match.end(), alias))
     # Keep longest non-overlapping alias spans, avoiding generic aliases hiding
     # specific product names such as "pasta dental sonrisa".
     spans.sort(key=lambda part: (-(part[1] - part[0]), part[0]))
@@ -90,11 +107,14 @@ def _heuristic(messages: list[str], catalog: Catalog) -> Intent:
     selected.sort()
     pieces = []
     for index, (start, end, alias) in enumerate(selected):
-        before = normalized_text[:start]
-        after = normalized_text[end:]
-        context_start = selected[index - 1][1] if index else 0
-        context_end = selected[index + 1][0] if index + 1 < len(selected) else len(normalized_text)
-        item_context = normalized_text[context_start:context_end]
+        message_start, message_end, message_text = next((r for r in message_ranges if r[0] <= start <= r[1]), (0, len(normalized_text), normalized_text))
+        local_start, local_end = start - message_start, end - message_start
+        before = message_text[:local_start]
+        after = message_text[local_end:]
+        local_matches = [(a - message_start, b - message_start) for a, b, _ in selected if message_start <= a < message_end]
+        previous = max((b for a, b in local_matches if b <= local_start), default=0)
+        following = min((a for a, b in local_matches if a >= local_end), default=len(message_text))
+        item_context = message_text[previous:following]
         left = re.search(r"(\d+|una?|dos|tres|cuatro|cinco|seis|siete|ocho|nueve|diez)\s+(?:(?:fardos?|cajas?|displays?|paquetes?|botellas?|latas?|unidades?|bolsas?|docenas?|de)\s+){0,4}$", before)
         right = re.match(r"\s*[:=]\s*(\d+|una?|dos|tres|cuatro|cinco|seis|siete|ocho|nueve|diez)\b", after)
         if right:
@@ -141,9 +161,12 @@ def _heuristic(messages: list[str], catalog: Catalog) -> Intent:
             qty = 1
         else:
             qty = detected_quantity
-        previous_end = max((item_end for _, item_end, _ in selected if item_end < start), default=0)
-        correction_context = normalized_text[previous_end:start]
+        correction_context = message_text[:local_start]
         correction = bool(re.search(r"\b(?:corrijo|correccion|mejor|no\s+perdon|que sean|que sea|ah no)\b", correction_context, re.I))
+        if not correction and start > 0:
+            previous_messages = [msg for begin, finish, msg in message_ranges if finish < message_start]
+            if previous_messages:
+                correction = bool(re.search(r"\b(?:corrijo|correccion|mejor|no\s+perdon|que sean|que sea|ah no)\b", previous_messages[-1], re.I))
         if sku is None and len(matches) == 1:
             sku = matches[0]
         if sku or len(matches) > 1:
