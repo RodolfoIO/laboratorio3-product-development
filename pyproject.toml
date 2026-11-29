@@ -6,7 +6,7 @@ build-backend = "setuptools.build_meta"
 name = "laboratorio3-pedidos"
 version = "1.0.0"
 description = "API determinista para interpretar pedidos de NovaDistribuidora"
-requires-python = ">=3.11"
+requires-python = ">=3.11,<3.15"
 dependencies = [
   "fastapi>=0.115,<1",
   "uvicorn[standard]>=0.30,<1",

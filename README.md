@@ -4,7 +4,7 @@ API FastAPI para interpretar mensajes de tenderos. La extracción estructurada u
 
 ## Requisitos
 
-- Docker Desktop con el motor Linux activo, o Python 3.11+.
+- Docker Desktop con el motor Linux activo, o Python 3.11–3.14.
 - Los cinco Parquet entregados en `../lab3/datos` (o una ruta indicada por `DATA_DIR`).
 - `OPENROUTER_API_KEY` para usar los modelos. No guardes esta clave en el repositorio.
 
@@ -20,7 +20,7 @@ docker compose up --build
 
 La ruta predeterminada monta `../lab3/datos` en `/data` como solo lectura. Para otra ubicación, configura `DATA_DIR` en `.env`; esa ruta debe existir en el host. La API escucha en `http://localhost:8000`, MLflow en `http://localhost:5000`. MLflow persiste en un volumen Docker. Si MLflow se cae, el pedido sigue procesándose y `/health` informa `degradado`.
 
-Sin Docker:
+Sin Docker (Python 3.11–3.14):
 
 ```powershell
 py -3.12 -m venv .venv

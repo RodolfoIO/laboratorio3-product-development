@@ -82,7 +82,7 @@ def _requested_sku(item: Any, catalog: Catalog) -> tuple[str | None, list[str]]:
     # An LLM's single guess is only accepted when its text also resolves to a
     # unique catalog alias. Contextual certainty cannot bypass the allow-list.
     if item.sku:
-        if len(matches) > 1 and item.sku not in matches:
+        if len(matches) > 1:
             return None, matches
         if len(matches) == 1 and item.sku != matches[0]:
             return None, matches
@@ -140,9 +140,10 @@ def build_order(intent: Intent, client_id: str, received: datetime, catalog: Cat
         return {"estado": "fuera_de_alcance", "lineas": [], "total": 0.0, "fecha_entrega": None, "sustituciones": [], "pendientes": [], "motivos_revision": [], "confirmacion": "Con gusto. Si necesita hacer un pedido, envíenos los productos y cantidades."}
 
     quantities: dict[str, int] = {}
-    requested_for_sku: dict[str, str] = {}
+    substituted_quantities: dict[str, int] = {}
     pending: list[dict[str, Any]] = []
     excluded_terms = list(intent.excluir)
+    excluded_terms.extend(item.texto for item in intent.items if getattr(item, "accion", "agregar") == "excluir")
     all_items = _history_add(intent, client_id, catalog) + list(intent.items)
     # Corrections replace all earlier mentions of that SKU, including those
     # inherited from the last delivered order. Repeated ordinary mentions sum.
@@ -154,6 +155,8 @@ def build_order(intent: Intent, client_id: str, received: datetime, catalog: Cat
                 correction_skus.add(corrected)
 
     for item in all_items:
+        if getattr(item, "accion", "agregar") == "excluir":
+            continue
         if _excluded(item, excluded_terms, catalog):
             continue
         if getattr(item, "accion", "agregar") == "pendiente":
@@ -182,11 +185,15 @@ def build_order(intent: Intent, client_id: str, received: datetime, catalog: Cat
             replacement = catalog.productos.get(replacement_sku)
             if replacement and replacement["disponible"]:
                 if item.correccion:
+                    previous_substitution_qty = substituted_quantities.get(sku, 0)
                     quantities.pop(sku, None)
+                    substituted_quantities[sku] = qty
+                    quantities[replacement_sku] = max(0, quantities.get(replacement_sku, 0) - previous_substitution_qty) + qty
                 elif sku in correction_skus:
                     continue
-                quantities[replacement_sku] = quantities.get(replacement_sku, 0) + qty
-                requested_for_sku[replacement_sku] = sku
+                else:
+                    substituted_quantities[sku] = substituted_quantities.get(sku, 0) + qty
+                    quantities[replacement_sku] = quantities.get(replacement_sku, 0) + qty
             else:
                 pending.append(_pending("agotado_sin_sustituto", product["nombre"], [sku]))
             continue
@@ -195,7 +202,6 @@ def build_order(intent: Intent, client_id: str, received: datetime, catalog: Cat
         else:
             if sku not in correction_skus:
                 quantities[sku] = quantities.get(sku, 0) + qty
-        requested_for_sku.setdefault(sku, sku)
 
     lines: list[dict[str, Any]] = []
     substitutions: list[dict[str, Any]] = []
@@ -204,9 +210,10 @@ def build_order(intent: Intent, client_id: str, received: datetime, catalog: Cat
         discount = catalog.discount(product, qty)
         subtotal = money(Decimal(qty) * Decimal(str(product["precio"])) * (Decimal(1) - Decimal(str(discount)) / Decimal(100)))
         lines.append({"sku": sku, "cantidad": qty, "precio_unitario": money(product["precio"]), "descuento_pct": discount, "subtotal": subtotal})
-        requested = requested_for_sku.get(sku, sku)
-        if requested != sku:
-            substitutions.append({"sku_solicitado": requested, "sku_entregado": sku, "cantidad": qty})
+    for requested_sku, substituted_qty in substituted_quantities.items():
+        delivered_sku = catalog.productos[requested_sku]["sustituto_sku"]
+        if substituted_qty > 0:
+            substitutions.append({"sku_solicitado": requested_sku, "sku_entregado": delivered_sku, "cantidad": substituted_qty})
     lines.sort(key=lambda x: x["sku"])
     total = money(sum((Decimal(str(line["subtotal"])) for line in lines), Decimal(0)))
 

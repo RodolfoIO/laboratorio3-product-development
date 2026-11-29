@@ -2,7 +2,7 @@ from datetime import datetime
 from decimal import Decimal
 
 from pedidos.catalog import Catalog
-from pedidos.interpreter import Intent, IntentItem, heuristic_parse
+from pedidos.interpreter import Intent, IntentItem, Interpreter, heuristic_parse
 from pedidos.rules import build_order, delivery_date, money
 
 
@@ -38,6 +38,12 @@ def test_discount_substitute_credit_and_ambiguity():
     catalog = sample_catalog()
     result = build_order(Intent(contiene_pedido=True, items=[IntentItem(sku="C", texto="agotado", cantidad=2)]), "C001", datetime(2026, 11, 28, 10), catalog)
     assert result["sustituciones"] == [{"sku_solicitado": "C", "sku_entregado": "B", "cantidad": 2}]
+    result = build_order(Intent(contiene_pedido=True, items=[IntentItem(sku="C", texto="agotado", cantidad=2), IntentItem(sku="B", texto="frijol alterno", cantidad=3)]), "C001", datetime(2026, 11, 28, 10), catalog)
+    assert result["lineas"][0]["cantidad"] == 5
+    assert result["sustituciones"] == [{"sku_solicitado": "C", "sku_entregado": "B", "cantidad": 2}]
+    result = build_order(Intent(contiene_pedido=True, items=[IntentItem(sku="C", texto="agotado", cantidad=2), IntentItem(sku="C", texto="agotado", cantidad=4, correccion=True)]), "C001", datetime(2026, 11, 28, 10), catalog)
+    assert result["lineas"][0]["cantidad"] == 4
+    assert result["sustituciones"] == [{"sku_solicitado": "C", "sku_entregado": "B", "cantidad": 4}]
     result = build_order(Intent(contiene_pedido=True, items=[IntentItem(sku="A", texto="frijol", cantidad=5)]), "C001", datetime(2026, 11, 28, 10), catalog)
     assert result["lineas"][0]["descuento_pct"] == 10
     result = build_order(Intent(contiene_pedido=True, items=[IntentItem(texto="aceite", cantidad=2)]), "C001", datetime(2026, 11, 28, 10), catalog)
@@ -57,6 +63,38 @@ def test_interpreter_handles_ambiguity_and_sizes():
     catalog.sinonimos.update({"cocas": ["A", "B"], "pasta": ["A", "B"]})
     intent = heuristic_parse(["3 de frijol y cocas: 3"], catalog)
     assert [(item.sku, item.cantidad) for item in intent.items] == [("A", 3), (None, 3)]
+
+
+def test_interpreter_marks_later_correction():
+    catalog = sample_catalog()
+    intent = heuristic_parse(["3 de frijol, corrijo: 5 frijol"], catalog)
+    assert len(intent.items) == 1
+    assert intent.items[0].sku == "A"
+    assert intent.items[0].cantidad == 5
+    assert intent.items[0].correccion is True
+
+
+def test_unit_count_is_bound_to_the_correct_product():
+    catalog = sample_catalog()
+    catalog.productos.update({
+        "W": {"sku": "W", "nombre": "Agua Cristal 600 ml", "categoria": "bebidas", "precio": 60, "disponible": True, "sustituto_sku": "", "unidades_por_empaque": 24},
+        "J": {"sku": "J", "nombre": "Jugo Huerto Naranja", "categoria": "bebidas", "precio": 96, "disponible": True, "sustituto_sku": "", "unidades_por_empaque": 1},
+        "S": {"sku": "S", "nombre": "Shampoo Birsa Sobre 10 ml", "categoria": "cuidado", "precio": 36, "disponible": True, "sustituto_sku": "", "unidades_por_empaque": 1},
+    })
+    catalog.sinonimos.update({"agua pura cristal 600 ml": ["W"], "jugo huerto naranja": ["J"], "shampoo birsa sobre 10 ml": ["S"]})
+    intent = heuristic_parse(["72 botellas de agua pura cristal 600 ml, 3 de jugo huerto naranja y 5 shampoo birsa sobre 10 ml"], catalog)
+    assert [(item.sku, item.cantidad, item.unidad_suelta) for item in intent.items] == [("W", 1, 72), ("J", 3, None), ("S", 5, None)]
+
+
+def test_model_outage_does_not_confirm_heuristically_parsed_partial_order(monkeypatch):
+    monkeypatch.delenv("OPENROUTER_API_KEY", raising=False)
+    monkeypatch.setenv("ALLOW_HEURISTIC_FALLBACK", "false")
+    catalog = sample_catalog()
+    intent, metadata = Interpreter(catalog).parse(["me encarga 2 frijol y algo más"])
+    result = build_order(intent, "C001", datetime(2026, 11, 28, 10), catalog)
+    assert metadata["source"] == "safe_degraded"
+    assert result["estado"] == "requiere_revision"
+    assert result["lineas"] == []
 
 
 def test_correction_replaces_history_and_exclusions_apply():

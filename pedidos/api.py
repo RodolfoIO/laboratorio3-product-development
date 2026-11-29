@@ -4,7 +4,7 @@ import logging
 import os
 import time
 from contextlib import asynccontextmanager
-from datetime import timezone
+from zoneinfo import ZoneInfo
 
 from fastapi import FastAPI, HTTPException
 
@@ -68,7 +68,7 @@ async def interpretar(request: PedidoRequest):
         raise HTTPException(status_code=404, detail={"error": "cliente_no_encontrado", "cliente_id": request.cliente_id})
     received = request.fecha_hora
     if received.tzinfo is not None:
-        received = received.astimezone(timezone.utc).replace(tzinfo=None)
+        received = received.astimezone(ZoneInfo("America/Guatemala")).replace(tzinfo=None)
     started = time.perf_counter()
     try:
         intent, metadata = interpreter.parse(request.mensajes)

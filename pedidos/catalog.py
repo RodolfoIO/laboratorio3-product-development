@@ -27,9 +27,21 @@ def _pick(row: dict[str, Any], *names: str, default: Any = None) -> Any:
     normalized = {normalizar(k).replace(" ", "_"): v for k, v in row.items()}
     for name in names:
         key = normalizar(name).replace(" ", "_")
-        if key in normalized and not pd.isna(normalized[key]):
+        if key in normalized and not _is_missing(normalized[key]):
             return normalized[key]
     return default
+
+
+def _is_missing(value: Any) -> bool:
+    try:
+        marker = pd.isna(value)
+        if isinstance(marker, bool) or marker.__class__.__name__ == "bool_":
+            return bool(marker)
+        return False
+    except (TypeError, ValueError):
+        # pandas may return an array-like marker for list cells; those are valid
+        # values, not a scalar null marker.
+        return False
 
 
 def _json_value(value: Any) -> Any:
@@ -74,7 +86,7 @@ class Catalog:
                 "nombre": str(_pick(raw, "nombre", "producto", "descripcion", "nombre_producto", "producto_nombre", default=sku)),
                 "categoria": str(_pick(raw, "categoria", "categoría", default="")),
                 "unidad_venta": str(_pick(raw, "unidad_venta", "unidad", "presentacion_venta", "presentacion", default="unidad")),
-                "unidades_por_empaque": int(float(_pick(raw, "unidades_por_empaque", "unidades_por_presentacion", "unidades_empaque", "unidades_por_unidad_venta", "contenido_empaque", default=1) or 1)),
+                "unidades_por_empaque": int(float(_pick(raw, "unidades_por_empaque", "unidades_por_presentacion", "unidades_empaque", "unidades_por_unidad_venta", "unidades_por_venta", "unidades_por_paquete", "contenido_empaque", default=1) or 1)),
                 "precio": float(_pick(raw, "precio", "precio_unitario", "precio_venta", "precio_q", default=0) or 0),
                 "disponible": _bool(_pick(raw, "disponible", "en_stock", "stock_disponible", "activo", default=True)),
                 "sustituto_sku": str(_pick(raw, "sustituto_sku", "sku_sustituto", default="") or "").strip(),
@@ -144,6 +156,27 @@ class Catalog:
     @property
     def skus(self) -> set[str]:
         return set(self.productos)
+
+    def model_catalog(self) -> list[dict[str, Any]]:
+        """Minimal trusted reference context for product name resolution."""
+        aliases_by_sku: dict[str, list[str]] = {sku: [] for sku in self.productos}
+        for alias, skus in self.sinonimos.items():
+            for sku in skus:
+                if sku in aliases_by_sku and alias != normalizar(self.productos[sku]["nombre"]):
+                    aliases_by_sku[sku].append(alias)
+        return [
+            {
+                "sku": sku,
+                "nombre": product["nombre"],
+                "categoria": product["categoria"],
+                "unidad_venta": product["unidad_venta"],
+                "unidades_por_empaque": product["unidades_por_empaque"],
+                "sinonimos": sorted(set(aliases_by_sku[sku])),
+                "disponible": product["disponible"],
+                "sustituto_sku": product["sustituto_sku"] or None,
+            }
+            for sku, product in sorted(self.productos.items())
+        ]
 
     def find_matches(self, phrase: str) -> list[str]:
         q = normalizar(phrase)
