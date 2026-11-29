@@ -26,11 +26,10 @@ Sin Docker (Python 3.11–3.14):
 py -3.12 -m venv .venv
 .\.venv\Scripts\Activate.ps1
 pip install -e ".[dev]"
-$env:DATA_DIR="../lab3/datos"
-$env:OPENROUTER_API_KEY="..." # sin clave, productos solicitados pasan a revisión segura
-$env:ALLOW_HEURISTIC_FALLBACK="true" # opcional; habilita respaldo heurístico menos preciso
 uvicorn pedidos.api:app --reload --port 8000
 ```
+
+La API y el evaluador cargan `.env` automáticamente desde `app/`. Ajusta allí `DATA_DIR`, `OPENROUTER_API_KEY` y las opciones de MLflow; no pegues secretos en los comandos ni los agregues a Git. En Docker Compose, la API usa el nombre interno `mlflow`; en ejecución local el evaluador usa `http://localhost:5000`. Si no hay clave, las solicitudes que requieren interpretación quedan en revisión segura, salvo que habilites explícitamente `ALLOW_HEURISTIC_FALLBACK=true`.
 
 ## API
 

@@ -11,9 +11,13 @@ from datetime import datetime
 from decimal import Decimal
 from typing import Any, Callable
 
+from dotenv import load_dotenv
+
 from pedidos.catalog import Catalog
 from pedidos.interpreter import Interpreter, heuristic_parse
 from pedidos.rules import build_order
+
+load_dotenv()
 
 
 def evaluate(source: Path, output: Path, data_dir: str, use_llm: bool = False, catalog: Catalog | None = None, interpret: Callable | None = None) -> dict:
@@ -47,6 +51,7 @@ def evaluate(source: Path, output: Path, data_dir: str, use_llm: bool = False, c
         if usage and usage.get("cost_usd") is not None:
             costs.append(float(usage["cost_usd"]))
         rows.append({"id": case.get("id"), "exact_match": match, "expected": expected, "actual": actual})
+        print(f"Caso {len(rows)}/{len(cases)}: {'exacto' if match else 'diferente'}", flush=True)
     summary = {
         "source": str(source),
         "evaluated_at": datetime.now().astimezone().isoformat(),

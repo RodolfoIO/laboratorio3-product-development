@@ -5,13 +5,17 @@ import os
 import time
 from contextlib import asynccontextmanager
 from zoneinfo import ZoneInfo
+from urllib.request import Request, urlopen
 
+from dotenv import load_dotenv
 from fastapi import FastAPI, HTTPException
 
 from .catalog import Catalog
 from .interpreter import Interpreter
 from .rules import build_order
 from .schemas import PedidoRequest, PedidoResponse
+
+load_dotenv()
 
 logging.basicConfig(level=os.getenv("LOG_LEVEL", "INFO"))
 logger = logging.getLogger(__name__)
@@ -45,9 +49,15 @@ async def health():
         mlflow_status = "no_configurado"
     else:
         try:
-            import mlflow
-            mlflow.set_tracking_uri(os.getenv("MLFLOW_TRACKING_URI"))
-            mlflow.search_experiments(max_results=1)
+            tracking_uri = os.getenv("MLFLOW_TRACKING_URI").rstrip("/")
+            probe = Request(
+                f"{tracking_uri}/api/2.0/mlflow/experiments/search",
+                data=b'{"max_results":1}',
+                headers={"Content-Type": "application/json"},
+                method="POST",
+            )
+            with urlopen(probe, timeout=2):
+                pass
             mlflow_status = "disponible"
         except Exception:
             mlflow_status = "degradado"

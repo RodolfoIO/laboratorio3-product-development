@@ -5,6 +5,8 @@ __pycache__/
 *.py[cod]
 .pytest_cache/
 .venv/
+.venv*/
+.tmp/
 venv/
 *.egg-info/
 evidencia/*
