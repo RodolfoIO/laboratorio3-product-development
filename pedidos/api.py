@@ -14,7 +14,7 @@ from .catalog import Catalog
 from .interpreter import Interpreter
 from .rules import build_order
 from .schemas import PedidoRequest, PedidoResponse
-from .tracing import safe_span, safe_trace_id
+from .tracing import safe_log_metrics, safe_span, safe_trace_id
 
 load_dotenv()
 
@@ -104,15 +104,9 @@ async def interpretar(request: PedidoRequest):
     if trace_id:
         logger.info("MLflow trace captured: %s", trace_id)
     result["latencia_ms"] = round((time.perf_counter() - started) * 1000, 2)
-    if os.getenv("MLFLOW_TRACKING_URI"):
-        try:
-            import mlflow
-            mlflow.set_tracking_uri(os.getenv("MLFLOW_TRACKING_URI"))
-            mlflow.set_experiment(os.getenv("MLFLOW_EXPERIMENT_NAME", "lab3-pedidos"))
-            with mlflow.start_run():
-                mlflow.log_params({"model": metadata["model"], "source": metadata["source"]})
-                mlflow.log_metrics({"latency_ms": result["latencia_ms"], "order_total": result["total"], "pending_count": len(result["pendientes"])})
-                mlflow.set_tag("order_state", result["estado"])
-        except Exception as exc:
-            logger.info("Trazabilidad MLflow degradada: %s", type(exc).__name__)
+    safe_log_metrics(
+        params={"model": metadata["model"], "source": metadata["source"]},
+        metrics={"latency_ms": result["latencia_ms"], "order_total": result["total"], "pending_count": len(result["pendientes"])},
+        tags={"order_state": result["estado"]},
+    )
     return result

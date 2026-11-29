@@ -16,7 +16,7 @@ from dotenv import load_dotenv
 from pedidos.catalog import Catalog
 from pedidos.interpreter import Interpreter, heuristic_parse
 from pedidos.rules import build_order
-from pedidos.tracing import flush_traces, safe_span, safe_trace_id
+from pedidos.tracing import flush_traces, safe_log_metrics, safe_span, safe_trace_id
 
 load_dotenv()
 
@@ -76,19 +76,15 @@ def evaluate(source: Path, output: Path, data_dir: str, use_llm: bool = False, c
     flush_traces()
     output.parent.mkdir(parents=True, exist_ok=True)
     output.write_text(json.dumps(summary, ensure_ascii=False, indent=2), encoding="utf-8")
-    try:
-        import mlflow
-        mlflow.set_tracking_uri(os.getenv("MLFLOW_TRACKING_URI", "http://localhost:5000"))
-        mlflow.set_experiment(os.getenv("MLFLOW_EXPERIMENT_NAME", "lab3-pedidos-evaluacion"))
-        with mlflow.start_run():
-            mlflow.log_params({"model": summary["model"], "dataset": source.name})
-            metrics = {"exact_accuracy": summary["exact_accuracy"], "mean_latency_ms": summary["mean_latency_ms"]}
-            if summary["cost_usd"] is not None:
-                metrics["cost_usd"] = summary["cost_usd"]
-            mlflow.log_metrics(metrics)
-            mlflow.log_artifact(str(output))
-    except Exception:
-        pass
+    metrics = {"exact_accuracy": summary["exact_accuracy"], "mean_latency_ms": summary["mean_latency_ms"]}
+    if summary["cost_usd"] is not None:
+        metrics["cost_usd"] = summary["cost_usd"]
+    safe_log_metrics(
+        params={"model": summary["model"], "dataset": source.name},
+        metrics=metrics,
+        artifact=str(output),
+        experiment_name=os.getenv("MLFLOW_EXPERIMENT_NAME", "lab3-pedidos-evaluacion"),
+    )
     return summary
 
 
@@ -107,7 +103,7 @@ def main() -> None:
     parser = argparse.ArgumentParser(description="Evalúa mensajes JSONL en modo determinista offline")
     parser.add_argument("source", type=Path)
     parser.add_argument("--output", type=Path, default=Path("evidencia/evaluacion.json"))
-    parser.add_argument("--data-dir", default=os.getenv("DATA_DIR", "../lab3/datos"))
+    parser.add_argument("--data-dir", default=os.getenv("DATA_DIR", "./datos"))
     parser.add_argument("--llm", action="store_true", help="Invoca el modelo ORDER_MODEL remoto; requiere credenciales")
     parser.add_argument("--compare", action="store_true", help="Compara Claude Haiku 5.5 y Gemini 3.5 Flash")
     args = parser.parse_args()

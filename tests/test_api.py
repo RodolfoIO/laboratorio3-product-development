@@ -1,4 +1,6 @@
 import pytest
+import sys
+from types import SimpleNamespace
 from fastapi import HTTPException
 from langchain_core.messages import AIMessage
 from langchain_core.output_parsers import PydanticOutputParser
@@ -7,7 +9,7 @@ from pydantic import ValidationError
 from pedidos import api
 from pedidos.catalog import Catalog
 from pedidos.interpreter import Intent, Interpreter, _SYSTEM, _USER_TEMPLATE, heuristic_parse
-from pedidos.tracing import safe_span
+from pedidos.tracing import safe_log_metrics, safe_span
 
 
 def run_no_io(coroutine):
@@ -145,3 +147,29 @@ def test_mlflow_spans_are_optional(monkeypatch):
 
     with safe_span("test.no_tracking") as span:
         assert span is None
+
+
+def test_mlflow_outage_is_suppressed_and_retried_after_cooldown(monkeypatch):
+    from pedidos import tracing
+
+    uri = "http://mlflow-unavailable.invalid:5000"
+    target = (uri, "lab3-pedidos")
+    monkeypatch.setattr(tracing, "_configured", None)
+    tracing._retry_after.pop(target, None)
+    calls = []
+
+    def fail(experiment_name=None):
+        calls.append("set_experiment")
+        raise TimeoutError("tracking unavailable")
+
+    fake_mlflow = SimpleNamespace(set_tracking_uri=lambda _uri: None, set_experiment=fail)
+    monkeypatch.setitem(sys.modules, "mlflow", fake_mlflow)
+    monkeypatch.setenv("MLFLOW_TRACKING_URI", uri)
+    monkeypatch.setenv("MLFLOW_EXPERIMENT_NAME", "lab3-pedidos")
+
+    with safe_span("pedido.interpretar") as span:
+        assert span is None
+    safe_log_metrics(params={"model": "test"}, metrics={"latency_ms": 1.0})
+
+    assert calls == ["set_experiment"]
+    tracing._retry_after.pop(target, None)

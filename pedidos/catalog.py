@@ -64,7 +64,7 @@ class Catalog:
 
     @classmethod
     def load(cls, data_dir: str | Path | None = None) -> "Catalog":
-        root = Path(data_dir or os.getenv("DATA_DIR", "../lab3/datos")).expanduser()
+        root = Path(data_dir or os.getenv("DATA_DIR", "./datos")).expanduser()
         if not root.is_absolute():
             root = (Path.cwd() / root).resolve()
         required = ("productos", "sinonimos", "precios_escala", "clientes", "historial_pedidos")
